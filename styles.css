@@ -1,22 +1,22 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
 :root {
-  --bg: #f6f4f0;
+  --bg: #FAF6F0;
   --surface: #ffffff;
-  --surface-alt: #f0ece4;
-  --border: #e3dcd1;
-  --text: #1e1b18;
-  --muted: #6c635a;
-  --primary: #4a2e1f;
-  --primary-hover: #352014;
-  --accent: #b86f34;
-  --accent-soft: #f5e6d8;
+  --surface-alt: #F1E8DC;
+  --border: #E5D7C6;
+  --text: #2B1A12;
+  --muted: #6B564A;
+  --primary: #2B1A12;
+  --primary-hover: #3D261B;
+  --accent: #2B1A12;
+  --accent-soft: #F1E8DC;
   --success: #166534;
   --success-bg: #dcfce7;
   --danger: #991b1b;
   --danger-bg: #fee2e2;
   --radius: 14px;
-  --shadow: 0 4px 20px rgba(30, 27, 24, 0.06);
+  --shadow: 0 4px 20px rgba(43, 26, 18, 0.06);
 }
 
 * { box-sizing: border-box; }
