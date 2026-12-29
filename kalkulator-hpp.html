@@ -26,7 +26,7 @@
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--cream); color: var(--esp); }
     .topbar {
-      position: sticky; top: 0; z-index: 50;
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
       width: 100%; max-width: 100%;
       background: var(--esp); color: var(--cream);
       border-bottom: 1px solid rgba(250,246,240,0.1);
@@ -81,7 +81,7 @@
     .btn-outline:hover { background: var(--tint); }
     .btn-danger { background: var(--red-bg); color: var(--red); border-color: #fecaca; padding: 5px 8px; font-size: 12px; }
 
-    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 14px 12px 40px; }
+    .wrap { width: 100%; max-width: 1040px; margin: 0 auto; padding: 72px 12px 40px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
     .kpi {
       background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px 14px;
