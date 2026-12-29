@@ -392,8 +392,8 @@
 
       try {
         const sales = await apiCall('get_today_sales');
-        const cups = Number(sales.totalQty || 0);
-        const omzet = Number(sales.totalOmzet || 0);
+        const cups = Number(sales.totalCups ?? sales.totalQty ?? 0);
+        const omzet = Number(sales.totalSales ?? sales.totalOmzet ?? 0);
         document.getElementById('st-cups').textContent = cups + ' gelas';
         document.getElementById('st-omzet').textContent = rp(omzet);
         if (isAdmin) {
