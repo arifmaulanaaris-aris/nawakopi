@@ -200,6 +200,58 @@
       .chip { top: 8px; right: 8px; }
       .foot-note { margin-top: 34px; font-size: 12px; }
     }
+  
+    /* === UNIFIED MINIMALIST MONOCHROME HEADER (nawa) === */
+    .nawa-topbar {
+      position: sticky; top: 0; z-index: 60;
+      width: 100%; max-width: 100%; box-sizing: border-box;
+      background: #2B1A12; color: #FAF6F0;
+      border-bottom: 1px solid rgba(250,246,240,0.1);
+      padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: nowrap;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .nawa-topbar *, .nawa-topbar *::before, .nawa-topbar *::after { box-sizing: border-box; }
+    .nawa-brand { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+    .nawa-brand img { height: 32px; width: auto; display: block; flex-shrink: 0; }
+    .nawa-brand-meta {
+      display: flex; flex-direction: column; min-width: 0;
+      border-left: 1px solid rgba(250,246,240,0.22); padding-left: 9px;
+    }
+    .nawa-brand-tag {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+      color: #FAF6F0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25;
+    }
+    .nawa-brand-sub {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10.5px; font-weight: 600; color: rgba(250,246,240,0.75);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; margin-top: 1px;
+    }
+    .nawa-actions { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; flex-shrink: 0; }
+    .nawa-icon-btn {
+      width: 36px; height: 36px; padding: 0; border-radius: 10px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(250,246,240,0.16);
+      background: transparent; color: rgba(250,246,240,0.9);
+      cursor: pointer; text-decoration: none; flex-shrink: 0;
+      transition: background .15s ease, border-color .15s ease, transform .1s ease, opacity .15s ease;
+    }
+    .nawa-icon-btn svg { width: 17px; height: 17px; display: block; }
+    .nawa-icon-btn:hover { background: rgba(250,246,240,0.12); border-color: rgba(250,246,240,0.32); color: #fff; }
+    .nawa-icon-btn:active { transform: scale(0.95); }
+    .nawa-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .nawa-dirty {
+      display: none; font-size: 10px; font-weight: 700;
+      color: #fbbf24; margin-left: 2px;
+    }
+    .nawa-dirty.show { display: inline; }
+    .nawa-topbar .role-pill {
+      display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+      text-transform: uppercase; padding: 1px 6px; border-radius: 999px;
+      background: rgba(250,246,240,0.12); color: #FAF6F0; border: none;
+    }
+
   </style>
 </head>
 <body class="auth-pending">
@@ -221,9 +273,9 @@
             <div class="b-role">Dashboard Operasional</div>
           </div>
         </div>
-        <div class="user-actions">
-          <span class="role-badge" id="u-role">KASIR</span>
-          <button id="btn-logout" class="btn-logout" type="button">Keluar</button>
+        <div class="nawa-actions">
+          <span class="role-badge" id="u-role" style="background:rgba(250,246,240,0.12);color:#FAF6F0;border:1px solid rgba(250,246,240,0.16);font-size:10px;padding:4px 8px;">KASIR</span>
+          <button id="btn-logout" class="nawa-icon-btn" type="button" title="Keluar" aria-label="Keluar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
         </div>
       </div>
 
