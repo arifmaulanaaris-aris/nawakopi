@@ -136,6 +136,24 @@
       padding: 8px 10px; border-radius: 6px; margin-top: 10px; line-height: 1.45;
     }
 
+    .sync-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+      background: rgba(250,246,240,0.14); color: var(--cream); border: 1px solid rgba(250,246,240,0.28);
+      white-space: nowrap;
+    }
+    .sync-pill.ok { background: #14532d; color: #dcfce7; border-color: #15803d; }
+    .sync-pill.saving { background: #78350f; color: #fef3c7; border-color: #d97706; }
+    .sync-pill.err { background: #7f1d1d; color: #fee2e2; border-color: #dc2626; }
+    .btn-sync { background: #15803d; color: #fff; }
+    .btn-sync:hover { background: #166534; }
+    .btn-sync:disabled { opacity: 0.6; cursor: not-allowed; }
+    .menu-badge-sync {
+      font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+      background: #dcfce7; color: #166534; margin-left: 4px; vertical-align: middle;
+    }
+    .menu-pill.active .menu-badge-sync { background: rgba(250,246,240,0.2); color: #FAF6F0; }
+
     @media (max-width: 820px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-2 { grid-template-columns: 1fr; }
@@ -165,6 +183,8 @@
       <span class="brand-tag">Kalkulator HPP</span>
     </div>
     <div class="top-actions">
+      <span id="sync-status" class="sync-pill">Memuat...</span>
+      <button id="btn-save-sheets" type="button" class="btn btn-sync">Simpan ke Spreadsheet</button>
       <button id="btn-export" type="button" class="btn btn-terra">Export CSV</button>
       <a href="dashboard.html" class="btn btn-ghost">← Dashboard</a>
     </div>
@@ -176,7 +196,7 @@
       <div class="kpi">
         <div class="lbl">Total Menu</div>
         <div class="val" id="k-count">1</div>
-        <div class="sub">Tersimpan di browser</div>
+        <div class="sub" id="k-sync-sub">Sinkron Google Sheets</div>
       </div>
       <div class="kpi">
         <div class="lbl">Margin Rata-rata</div>
@@ -223,7 +243,9 @@
             <thead>
               <tr>
                 <th>Bahan / Kemasan</th>
+                <th>Kategori</th>
                 <th class="num">Isi</th>
+                <th>Satuan</th>
                 <th class="num">Harga Beli</th>
                 <th class="num">Takar</th>
                 <th class="num">Biaya / Cup</th>
@@ -287,7 +309,7 @@
           <div class="set-row"><span>Fee GoFood (%)</span><input id="set-go" type="number" min="0" max="80"></div>
           <div class="set-row"><span>Fee GrabFood (%)</span><input id="set-grab" type="number" min="0" max="80"></div>
           <div class="set-row" style="border-bottom:none;"><span>Fee ShopeeFood (%)</span><input id="set-sp" type="number" min="0" max="80"></div>
-          <div class="note">Semua data tersimpan otomatis di HP/browser ini (offline, tanpa login). Default RB Cost <strong>0%</strong> agar tidak dobel hitung jika sudah mencatat sewa &amp; gaji terpisah.</div>
+          <div class="note"><strong>Menu Utama (index 1)</strong> tersinkron otomatis ke Google Sheets &amp; tab <strong>HPP &amp; Resep</strong> di <strong>admin.html</strong> (tidak perlu double input). Menu tambahan &amp; pengaturan RB Cost / fee marketplace disimpan lokal di browser ini. Default RB Cost <strong>0%</strong> agar tidak dobel hitung jika sudah mencatat sewa &amp; gaji terpisah.</div>
         </section>
       </div>
     </div>
@@ -323,25 +345,114 @@
           nama: 'Es Kopi Susu Gula Aren',
           price: 10000,
           items: [
-            { nama: 'Biji Kopi (moka pot)', isi: 1000, harga: 130000, takar: 10 },
-            { nama: 'Susu UHT Full Cream', isi: 1000, harga: 20000, takar: 100 },
-            { nama: 'Gula Aren Cair', isi: 1000, harga: 35000, takar: 20 },
-            { nama: 'Es Batu & Air', isi: 1, harga: 170, takar: 1 },
-            { nama: 'Cup PP 14 oz + Tutup + Stopper', isi: 500, harga: 609589, takar: 1 }
+            { nama: 'Biji Kopi (moka pot)', kat: 'Bahan Baku', isi: 1000, sat: 'g', harga: 130000, takar: 10 },
+            { nama: 'Susu UHT Full Cream', kat: 'Bahan Baku', isi: 1000, sat: 'ml', harga: 20000, takar: 100 },
+            { nama: 'Gula Aren Cair', kat: 'Bahan Baku', isi: 1000, sat: 'ml', harga: 35000, takar: 20 },
+            { nama: 'Es Batu & Air', kat: 'Bahan Baku', isi: 1, sat: 'gls', harga: 170, takar: 1 },
+            { nama: 'Cup PP 14 oz + Tutup + Stopper', kat: 'Kemasan', isi: 500, sat: 'pcs', harga: 609589, takar: 1 }
           ]
         }
       ]
     };
 
+    function normalizeItem(it) {
+      return {
+        nama: String(it && it.nama != null ? it.nama : 'Bahan Baru'),
+        kat: (it && it.kat === 'Kemasan') ? 'Kemasan' : 'Bahan Baku',
+        isi: Math.max(0, Number(it && it.isi) || 0),
+        sat: String(it && it.sat != null && String(it.sat).trim() !== '' ? it.sat : 'g'),
+        harga: Math.max(0, Number(it && it.harga) || 0),
+        takar: Math.max(0, Number(it && it.takar) || 0)
+      };
+    }
+
     let state = (() => {
       try {
         const raw = localStorage.getItem(KEY_DATA);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.menus) && parsed.menus.length) {
+            parsed.menus.forEach(m => {
+              m.items = Array.isArray(m.items) ? m.items.map(normalizeItem) : [];
+            });
+            return parsed;
+          }
+        }
       } catch (_) {}
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     })();
 
-    function save() { localStorage.setItem(KEY_DATA, JSON.stringify(state)); }
+    // Holds the full Google Sheets payload from get_admin_state so we NEVER wipe other tabs
+    let sheetPayload = null;
+    let sheetReady = false;
+    let isSaving = false;
+    let syncTimer = null;
+
+    function setSyncStatus(mode, text) {
+      const el = document.getElementById('sync-status');
+      const sub = document.getElementById('k-sync-sub');
+      const btn = document.getElementById('btn-save-sheets');
+      if (el) {
+        el.className = 'sync-pill ' + (mode || '');
+        el.textContent = text;
+      }
+      if (sub) {
+        if (mode === 'ok') sub.textContent = 'Tersinkron Google Sheets';
+        else if (mode === 'saving') sub.textContent = 'Menyimpan ke Sheets...';
+        else if (mode === 'err') sub.textContent = 'Gagal sinkron Sheets';
+        else sub.textContent = 'Menunggu perubahan';
+      }
+      if (btn) btn.disabled = isSaving || !sheetReady;
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(KEY_DATA, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function scheduleSyncToSheets() {
+      saveLocal();
+      if (!sheetReady || !sheetPayload) return;
+      setSyncStatus('saving', 'Menyimpan...');
+      if (syncTimer) clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => { saveToSheets(); }, 1100);
+    }
+
+    async function saveToSheets(manual) {
+      if (!sheetReady || !sheetPayload) {
+        if (manual) alert('Data Google Sheets belum selesai dimuat.');
+        return;
+      }
+      if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+      if (isSaving) return;
+      isSaving = true;
+      setSyncStatus('saving', 'Menyimpan...');
+      try {
+        const primary = state.menus[0];
+        const nextConfig = Object.assign({}, sheetPayload.config || {}, {
+          price: Math.max(0, Math.round(Number(primary.price) || 0))
+        });
+        const nextItems = (primary.items || []).map(normalizeItem);
+        const body = {
+          config: nextConfig,
+          items: nextItems,
+          pnl: sheetPayload.pnl || [],
+          daily: sheetPayload.daily || [],
+          investors: sheetPayload.investors || []
+        };
+        await apiCall('save_admin_state', body);
+        sheetPayload.config = nextConfig;
+        sheetPayload.items = nextItems;
+        setSyncStatus('ok', 'Tersinkron ✓');
+      } catch (err) {
+        setSyncStatus('err', 'Gagal sinkron');
+        if (manual) alert('Gagal menyimpan ke Spreadsheet: ' + (err.message || err));
+      } finally {
+        isSaving = false;
+        const btn = document.getElementById('btn-save-sheets');
+        if (btn) btn.disabled = !sheetReady;
+      }
+    }
+
     function rp(n) { return 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
     function roundUp(v, step) { step = Math.max(1, Number(step) || 500); return Math.ceil(v / step) * step; }
     function menuBase(m) { return m.items.reduce((s, it) => s + (it.isi > 0 ? (it.harga / it.isi) * it.takar : 0), 0); }
@@ -366,27 +477,28 @@
 
       // Menu bar
       const bar = document.getElementById('menu-bar');
-      bar.innerHTML = state.menus.map((m, i) =>
-        `<button type="button" class="menu-pill ${i === state.activeIdx ? 'active' : ''}" data-midx="${i}">${m.nama}</button>`
-      ).join('') + `<button type="button" class="menu-pill" id="btn-new-menu" style="border-style:dashed;color:var(--terra);">+ Menu Baru</button>`;
+      bar.innerHTML = state.menus.map((m, i) => {
+        const badge = i === 0 ? '<span class="menu-badge-sync">Sheets</span>' : '';
+        return `<button type="button" class="menu-pill ${i === state.activeIdx ? 'active' : ''}" data-midx="${i}">${String(m.nama || '').replace(/</g, '&lt;')}${badge}</button>`;
+      }).join('') + `<button type="button" class="menu-pill" id="btn-new-menu" style="border-style:dashed;color:var(--terra);">+ Menu Baru</button>`;
 
       bar.querySelectorAll('button[data-midx]').forEach(b => {
-        b.onclick = () => { state.activeIdx = Number(b.dataset.midx); save(); render(); };
+        b.onclick = () => { state.activeIdx = Number(b.dataset.midx); saveLocal(); render(); };
       });
       document.getElementById('btn-new-menu').onclick = () => {
-        const nama = prompt('Nama menu baru:', 'Es Kopi Susu Matcha');
+        const nama = prompt('Nama menu simulasi baru (disimpan lokal di browser):', 'Es Kopi Susu Matcha');
         if (!nama || !nama.trim()) return;
         state.menus.push({
           nama: nama.trim(),
           price: 12000,
           items: [
-            { nama: 'Bubuk Rasa / Espresso', isi: 1000, harga: 150000, takar: 15 },
-            { nama: 'Susu UHT Full Cream', isi: 1000, harga: 20000, takar: 120 },
-            { nama: 'Cup PP 14 oz + Tutup + Stopper', isi: 500, harga: 609589, takar: 1 }
+            { nama: 'Bubuk Rasa / Espresso', kat: 'Bahan Baku', isi: 1000, sat: 'g', harga: 150000, takar: 15 },
+            { nama: 'Susu UHT Full Cream', kat: 'Bahan Baku', isi: 1000, sat: 'ml', harga: 20000, takar: 120 },
+            { nama: 'Cup PP 14 oz + Tutup + Stopper', kat: 'Kemasan', isi: 500, sat: 'pcs', harga: 609589, takar: 1 }
           ]
         });
         state.activeIdx = state.menus.length - 1;
-        save(); render();
+        saveLocal(); render();
       };
 
       // KPIs
@@ -411,25 +523,45 @@
       const tb = document.getElementById('ing-tbody');
       tb.innerHTML = m.items.map((it, i) => {
         const cost = it.isi > 0 ? (it.harga / it.isi) * it.takar : 0;
+        const safeName = String(it.nama || '').replace(/"/g, '&quot;');
+        const safeSat = String(it.sat || 'g').replace(/"/g, '&quot;');
         return `<tr>
-          <td><input data-f="nama" data-i="${i}" value="${it.nama}"></td>
-          <td class="num"><input data-f="isi" data-i="${i}" type="number" min="1" value="${it.isi}" style="width:72px;text-align:right;"></td>
-          <td class="num"><input data-f="harga" data-i="${i}" type="number" min="0" value="${it.harga}" style="width:92px;text-align:right;"></td>
-          <td class="num"><input data-f="takar" data-i="${i}" type="number" min="0" step="0.1" value="${it.takar}" style="width:66px;text-align:right;"></td>
+          <td><input data-f="nama" data-i="${i}" value="${safeName}" style="min-width:130px;"></td>
+          <td>
+            <select data-f="kat" data-i="${i}" style="min-width:105px;">
+              <option value="Bahan Baku" ${it.kat !== 'Kemasan' ? 'selected' : ''}>Bahan Baku</option>
+              <option value="Kemasan" ${it.kat === 'Kemasan' ? 'selected' : ''}>Kemasan</option>
+            </select>
+          </td>
+          <td class="num"><input data-f="isi" data-i="${i}" type="number" min="1" value="${it.isi}" style="width:68px;text-align:right;"></td>
+          <td><input data-f="sat" data-i="${i}" value="${safeSat}" style="width:52px;"></td>
+          <td class="num"><input data-f="harga" data-i="${i}" type="number" min="0" value="${it.harga}" style="width:90px;text-align:right;"></td>
+          <td class="num"><input data-f="takar" data-i="${i}" type="number" min="0" step="0.1" value="${it.takar}" style="width:64px;text-align:right;"></td>
           <td class="num" style="font-weight:700;">${rp(cost)}</td>
           <td><button type="button" class="btn btn-danger" data-del="${i}">×</button></td>
         </tr>`;
       }).join('');
 
-      tb.querySelectorAll('input').forEach(inp => {
+      tb.querySelectorAll('input, select').forEach(inp => {
         inp.onchange = () => {
           const i = Number(inp.dataset.i), f = inp.dataset.f;
-          m.items[i][f] = f === 'nama' ? inp.value : Math.max(0, Number(inp.value) || 0);
-          save(); render();
+          if (f === 'nama' || f === 'kat' || f === 'sat') {
+            m.items[i][f] = inp.value;
+          } else {
+            m.items[i][f] = Math.max(0, Number(inp.value) || 0);
+          }
+          if (state.activeIdx === 0) scheduleSyncToSheets();
+          else saveLocal();
+          render();
         };
       });
       tb.querySelectorAll('button[data-del]').forEach(btn => {
-        btn.onclick = () => { m.items.splice(Number(btn.dataset.del), 1); save(); render(); };
+        btn.onclick = () => {
+          m.items.splice(Number(btn.dataset.del), 1);
+          if (state.activeIdx === 0) scheduleSyncToSheets();
+          else saveLocal();
+          render();
+        };
       });
 
       const hBase = menuBase(m);
@@ -490,17 +622,28 @@
       document.getElementById('b-badge').textContent = bst.txt;
     }
 
-    document.getElementById('m-name').onchange = e => { state.menus[state.activeIdx].nama = e.target.value || 'Menu'; save(); render(); };
-    document.getElementById('m-price').onchange = e => { state.menus[state.activeIdx].price = Math.max(0, Number(e.target.value) || 0); save(); render(); };
+    document.getElementById('m-name').onchange = e => {
+      state.menus[state.activeIdx].nama = e.target.value || 'Menu';
+      saveLocal(); render();
+    };
+    document.getElementById('m-price').onchange = e => {
+      state.menus[state.activeIdx].price = Math.max(0, Number(e.target.value) || 0);
+      if (state.activeIdx === 0) scheduleSyncToSheets();
+      else saveLocal();
+      render();
+    };
     document.getElementById('btn-add-ing').onclick = () => {
-      state.menus[state.activeIdx].items.push({ nama: 'Bahan Baru', isi: 1000, harga: 0, takar: 10 });
-      save(); render();
+      state.menus[state.activeIdx].items.push({ nama: 'Bahan Baru', kat: 'Bahan Baku', isi: 1000, sat: 'g', harga: 0, takar: 10 });
+      if (state.activeIdx === 0) scheduleSyncToSheets();
+      else saveLocal();
+      render();
     };
     document.getElementById('btn-del-menu').onclick = () => {
+      if (state.activeIdx === 0) return alert('Menu Utama terhubung ke Google Sheets dan tidak bisa dihapus.');
       if (state.menus.length <= 1) return alert('Minimal harus ada 1 menu.');
-      if (!confirm('Hapus menu ini?')) return;
+      if (!confirm('Hapus menu simulasi ini?')) return;
       state.menus.splice(state.activeIdx, 1);
-      state.activeIdx = 0; save(); render();
+      state.activeIdx = 0; saveLocal(); render();
     };
     ['set-rb','set-mrg','set-rnd','set-go','set-grab','set-sp'].forEach(id => {
       document.getElementById(id).onchange = () => {
@@ -510,21 +653,30 @@
         state.settings.feeGo = Math.min(80, Math.max(0, Number(document.getElementById('set-go').value) || 40));
         state.settings.feeGrab = Math.min(80, Math.max(0, Number(document.getElementById('set-grab').value) || 43));
         state.settings.feeSp = Math.min(80, Math.max(0, Number(document.getElementById('set-sp').value) || 45));
-        save(); render();
+        saveLocal(); render();
       };
     });
     document.getElementById('b-qty').oninput = render;
     document.getElementById('b-disc').oninput = render;
+    document.getElementById('btn-save-sheets').onclick = () => saveToSheets(true);
 
     document.getElementById('btn-export').onclick = () => {
       const s = state.settings, rb = Number(s.rb) / 100;
-      const head = ['Menu','HPP Dasar','RB Cost (%)','HPP Real','Harga Offline','Profit','Margin (%)','GoFood','GrabFood','ShopeeFood'];
-      const rows = state.menus.map(m => {
+      const lines = [];
+      lines.push(['Menu','HPP Dasar','RB Cost (%)','HPP Real','Harga Offline','Profit','Margin (%)','GoFood','GrabFood','ShopeeFood'].join(','));
+      state.menus.forEach(m => {
         const hb = menuBase(m), hr = Math.round(hb * (1 + rb)), pf = Math.round(m.price - hr);
         const mg = m.price > 0 ? ((pf / m.price) * 100).toFixed(1) : '0.0';
-        return [`"${m.nama.replace(/"/g,'""')}"`, Math.round(hb), s.rb, hr, Math.round(m.price), pf, mg, mpPrice(m.price, s.feeGo), mpPrice(m.price, s.feeGrab), mpPrice(m.price, s.feeSp)].join(',');
+        lines.push([`"${String(m.nama || '').replace(/"/g,'""')}"`, Math.round(hb), s.rb, hr, Math.round(m.price), pf, mg, mpPrice(m.price, s.feeGo), mpPrice(m.price, s.feeGrab), mpPrice(m.price, s.feeSp)].join(','));
       });
-      const blob = new Blob(['\uFEFF' + [head.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const active = state.menus[state.activeIdx];
+      lines.push('');
+      lines.push([`Rincian Resep: "${String(active.nama || '').replace(/"/g,'""')}"`,'Kategori','Isi Kemasan','Satuan','Harga Beli (Rp)','Takaran/Gelas','Biaya/Gelas (Rp)'].join(','));
+      active.items.forEach(it => {
+        const cost = it.isi > 0 ? (it.harga / it.isi) * it.takar : 0;
+        lines.push([`"${String(it.nama || '').replace(/"/g,'""')}"`, `"${String(it.kat || 'Bahan Baku').replace(/"/g,'""')}"`, it.isi, `"${String(it.sat || '').replace(/"/g,'""')}"`, Math.round(it.harga), it.takar, Math.round(cost)].join(','));
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `nawa-kalkulator-hpp-${new Date().toISOString().slice(0,10)}.csv`;
@@ -545,6 +697,31 @@
           return;
         }
         document.body.classList.remove('auth-pending');
+        setSyncStatus('saving', 'Memuat Sheets...');
+        try {
+          const data = await apiCall('get_admin_state');
+          if (data && typeof data === 'object') {
+            sheetPayload = {
+              config: data.config || {},
+              items: Array.isArray(data.items) ? data.items.map(normalizeItem) : [],
+              pnl: Array.isArray(data.pnl) ? data.pnl : [],
+              daily: Array.isArray(data.daily) ? data.daily : [],
+              investors: Array.isArray(data.investors) ? data.investors : []
+            };
+            if (sheetPayload.items.length) {
+              state.menus[0].items = sheetPayload.items.map(normalizeItem);
+            }
+            if (sheetPayload.config.price !== undefined && Number(sheetPayload.config.price) > 0) {
+              state.menus[0].price = Number(sheetPayload.config.price);
+            }
+            sheetReady = true;
+            saveLocal();
+            render();
+            setSyncStatus('ok', 'Tersinkron ✓');
+          }
+        } catch (syncErr) {
+          setSyncStatus('err', 'Gagal muat Sheets');
+        }
       } catch (err) {
         if (typeof setToken === 'function') setToken('');
         document.getElementById('auth-msg').textContent = 'Akses khusus Admin. Mengarahkan ke halaman login...';
