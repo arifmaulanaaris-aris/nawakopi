@@ -135,9 +135,7 @@
         <span id="dirty-pill" class="dirty-pill">Belum disimpan</span>
       </div>
       <div class="user-actions">
-        <a href="dashboard.html" class="btn btn-outline btn-sm" style="text-decoration:none;">← Menu</a>
-        <a href="kalkulator-hpp.html" class="btn btn-outline btn-sm" style="text-decoration:none;">Kalkulator HPP</a>
-        <a href="pengeluaran-owner.html" class="btn btn-outline btn-sm" style="text-decoration:none;">Pengeluaran</a>
+        <a href="dashboard.html" class="btn btn-outline btn-sm" style="text-decoration:none;">← Dashboard</a>
         <button id="refresh-btn" class="btn btn-outline btn-sm" type="button">Muat Ulang</button>
         <button id="save-all-btn" class="btn btn-success btn-sm" type="button">Simpan Semua</button>
         <button id="logout-btn" class="btn btn-danger btn-sm" type="button">Keluar</button>
@@ -1230,11 +1228,24 @@
         }
         document.getElementById('user-name').textContent = me.user.name || me.user.username;
         await loadFromSheets();
+        openTabFromHash();
       } catch (_) {
         setToken('');
         window.location.href = 'index.html';
       }
     })();
-  </script>
+  
+    function openTabFromHash() {
+      const id = (window.location.hash || '').replace(/^#/, '').trim();
+      if (!id) return;
+      const btn = document.querySelector('.tab-btn[data-tab="' + id + '"]');
+      if (btn) {
+        btn.click();
+        btn.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
+      }
+    }
+    window.addEventListener('hashchange', openTabFromHash);
+
+</script>
 </body>
 </html>
