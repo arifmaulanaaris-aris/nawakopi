@@ -252,6 +252,30 @@
       background: rgba(250,246,240,0.12); color: #FAF6F0; border: none;
     }
 
+  
+    /* === FROZEN TOP BAR (iOS Safari + Android + Desktop) === */
+    .top .top-bar {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      z-index: 1000 !important;
+      background: #2B1A12;
+      border-bottom: 1px solid rgba(250,246,240,0.1);
+      padding: 10px max(14px, calc((100% - 980px) / 2 + 16px)) !important;
+      margin: 0 !important;
+    }
+    body {
+      padding-top: 58px !important;
+    }
+    .top {
+      padding-top: 14px !important;
+    }
+    @media (min-width: 820px) {
+      body { padding-top: 66px !important; }
+      .top { padding-top: 18px !important; }
+    }
+
   </style>
 </head>
 <body class="auth-pending">
