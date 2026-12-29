@@ -1241,10 +1241,11 @@
       const btn = document.querySelector('.tab-btn[data-tab="' + id + '"]');
       if (btn) {
         btn.click();
-        btn.scrollIntoView({ inline: 'center', behavior: 'smooth', block: 'nearest' });
+        btn.scrollIntoView({ inline: 'center', behavior: 'auto', block: 'nearest' });
       }
     }
     window.addEventListener('hashchange', openTabFromHash);
+    openTabFromHash();
 
 </script>
 </body>
