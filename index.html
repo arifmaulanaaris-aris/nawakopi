@@ -47,12 +47,16 @@
       background: rgba(250,246,240,0.22) !important;
     }
     .btn-primary {
-      background: #C85D2A !important;
-      border-color: #C85D2A !important;
-      color: #FFFFFF !important;
+      background: #2B1A12 !important;
+      border-color: #2B1A12 !important;
+      color: #FAF6F0 !important;
+      transition: background .15s ease, transform .1s ease;
     }
     .btn-primary:hover {
-      background: #B04E20 !important;
+      background: #3D261B !important;
+    }
+    .btn-primary:active {
+      transform: scale(0.99);
     }
     .tab-btn.active {
       background: #2B1A12 !important;
@@ -79,7 +83,7 @@
       border-radius: 20px;
       padding: 32px 26px 26px;
       box-shadow: 0 18px 40px rgba(43, 26, 18, 0.08);
-      border-top: 5px solid #C85D2A;
+      border-top: 4px solid #2B1A12;
     }
     .brand-logo-login {
       height: 104px;
@@ -97,8 +101,10 @@
       font-weight: 700;
       letter-spacing: 0.05em;
       text-transform: uppercase;
-      padding: 5px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
+      font-size: 10.5px;
+      letter-spacing: 0.06em;
     }
     .login-card h1, .login-card .subtitle { text-align: center; }
     .login-card h1 { font-size: 22px; margin: 0 0 6px; color: #2B1A12; }
@@ -111,7 +117,7 @@
       background: #FFFDF9; color: #2B1A12;
     }
     .field input:focus {
-      outline: 2px solid #F6DFD2; border-color: #C85D2A; background: #FFFFFF;
+      outline: 2px solid rgba(43, 26, 18, 0.14); border-color: #2B1A12; background: #FFFFFF;
     }
     .btn-full { width: 100%; padding: 12px; font-size: 15px; font-weight: 800; border-radius: 12px; margin-top: 6px; cursor: pointer; }
     .login-foot {
@@ -128,7 +134,7 @@
         <span class="brand-pill">Hati yang tenang, dimulai dari sini.</span>
       </div>
       <h1>Halooo..</h1>
-      <p class="subtitle">Selamat datang kembali, semoga hari ini banyak rejeki yahh...</p>
+      <p class="subtitle">Selamat datang kembali, semoga hari ini banyak<br>rejeki yahh...</p>
 
       <div id="setup-alert" class="alert alert-error"></div>
       <div id="login-alert" class="alert"></div>
