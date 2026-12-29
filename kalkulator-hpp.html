@@ -29,7 +29,7 @@
       position: sticky; top: 0; z-index: 50;
       width: 100%; max-width: 100%;
       background: var(--esp); color: var(--cream);
-      border-bottom: 3px solid var(--terra);
+      border-bottom: 1px solid rgba(250,246,240,0.1);
       padding: 10px 14px;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap;
     }
@@ -59,21 +59,15 @@
     .icon-btn {
       width: 36px; height: 36px; padding: 0; border-radius: 10px;
       display: inline-flex; align-items: center; justify-content: center;
-      border: 1px solid rgba(250,246,240,0.22);
-      background: rgba(250,246,240,0.1); color: var(--cream);
+      border: 1px solid rgba(250,246,240,0.16);
+      background: transparent; color: rgba(250,246,240,0.9);
       cursor: pointer; text-decoration: none; flex-shrink: 0;
-      transition: background .15s ease, transform .1s ease, opacity .15s ease;
+      transition: background .15s ease, border-color .15s ease, transform .1s ease, opacity .15s ease;
     }
-    .icon-btn svg { width: 18px; height: 18px; display: block; }
-    .icon-btn:hover { background: rgba(250,246,240,0.22); }
+    .icon-btn svg { width: 17px; height: 17px; display: block; }
+    .icon-btn:hover { background: rgba(250,246,240,0.12); border-color: rgba(250,246,240,0.32); color: #fff; }
     .icon-btn:active { transform: scale(0.95); }
-    .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .icon-btn.save { background: #15803d; border-color: #16a34a; color: #fff; }
-    .icon-btn.save:hover { background: #166534; }
-    .icon-btn.export { background: var(--terra); border-color: var(--terra); color: #fff; }
-    .icon-btn.export:hover { background: var(--terra-dark); }
-    .icon-btn.logout { background: rgba(220,38,38,0.18); border-color: rgba(248,113,113,0.4); color: #fecaca; }
-    .icon-btn.logout:hover { background: rgba(220,38,38,0.34); color: #fff; }
+    .icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn {
       border: 1px solid transparent; border-radius: 10px; padding: 8px 13px;
       font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
@@ -362,7 +356,7 @@
           <div class="set-row"><span>Fee GoFood (%)</span><input id="set-go" type="number" min="0" max="80"></div>
           <div class="set-row"><span>Fee GrabFood (%)</span><input id="set-grab" type="number" min="0" max="80"></div>
           <div class="set-row" style="border-bottom:none;"><span>Fee ShopeeFood (%)</span><input id="set-sp" type="number" min="0" max="80"></div>
-          <div class="note"><strong>Menu Utama (index 1)</strong> tersinkron otomatis ke Google Sheets &amp; tab <strong>HPP &amp; Resep</strong> di <strong>admin.html</strong> (tidak perlu double input). Menu tambahan &amp; pengaturan RB Cost / fee marketplace disimpan lokal di browser ini. Default RB Cost <strong>0%</strong> agar tidak dobel hitung jika sudah mencatat sewa &amp; gaji terpisah.</div>
+          <div class="note"><strong>Menu Utama (index 1)</strong> tersinkron otomatis ke Google Sheets &amp; tab <strong>HPP &amp; Resep</strong> di <strong>admin.html</strong> (tidak perlu double input). Pengaturan Cepat (RB Cost, margin, pembulatan &amp; fee marketplace) ikut tersinkron otomatis ke Google Sheets sehingga tampilan di HP dan laptop selalu sama. Default RB Cost <strong>0%</strong> agar tidak dobel hitung jika sudah mencatat sewa &amp; gaji terpisah.</div>
         </section>
       </div>
     </div>
@@ -480,8 +474,15 @@
       setSyncStatus('saving', 'Menyimpan...');
       try {
         const primary = state.menus[0];
+        const s = state.settings || {};
         const nextConfig = Object.assign({}, sheetPayload.config || {}, {
-          price: Math.max(0, Math.round(Number(primary.price) || 0))
+          price: Math.max(0, Math.round(Number(primary.price) || 0)),
+          hpp_rb: Math.min(100, Math.max(0, Number(s.rb) || 0)),
+          hpp_targetMrg: Math.min(80, Math.max(5, Number(s.targetMrg) || 30)),
+          hpp_rnd: Number(s.rnd) || 500,
+          hpp_feeGo: Math.min(80, Math.max(0, Number(s.feeGo) || 40)),
+          hpp_feeGrab: Math.min(80, Math.max(0, Number(s.feeGrab) || 43)),
+          hpp_feeSp: Math.min(80, Math.max(0, Number(s.feeSp) || 45))
         });
         const nextItems = (primary.items || []).map(normalizeItem);
         const body = {
@@ -705,7 +706,7 @@
         state.settings.feeGo = Math.min(80, Math.max(0, Number(document.getElementById('set-go').value) || 40));
         state.settings.feeGrab = Math.min(80, Math.max(0, Number(document.getElementById('set-grab').value) || 43));
         state.settings.feeSp = Math.min(80, Math.max(0, Number(document.getElementById('set-sp').value) || 45));
-        saveLocal(); render();
+        scheduleSyncToSheets(); render();
       };
     });
     document.getElementById('b-qty').oninput = render;
@@ -762,16 +763,23 @@
             sheetPayload = {
               config: data.config || {},
               items: Array.isArray(data.items) ? data.items.map(normalizeItem) : [],
-              pnl: Array.isArray(data.pnl) ? data.pnl : [],
+              pnl: (data.pnl && typeof data.pnl === "object") ? data.pnl : null,
               daily: Array.isArray(data.daily) ? data.daily : [],
               investors: Array.isArray(data.investors) ? data.investors : []
             };
             if (sheetPayload.items.length) {
               state.menus[0].items = sheetPayload.items.map(normalizeItem);
             }
-            if (sheetPayload.config.price !== undefined && Number(sheetPayload.config.price) > 0) {
-              state.menus[0].price = Number(sheetPayload.config.price);
+            const cfg = sheetPayload.config;
+            if (cfg.price !== undefined && Number(cfg.price) > 0) {
+              state.menus[0].price = Number(cfg.price);
             }
+            if (cfg.hpp_rb !== undefined) state.settings.rb = Number(cfg.hpp_rb) || 0;
+            if (cfg.hpp_targetMrg !== undefined) state.settings.targetMrg = Number(cfg.hpp_targetMrg) || 30;
+            if (cfg.hpp_rnd !== undefined && Number(cfg.hpp_rnd) > 0) state.settings.rnd = Number(cfg.hpp_rnd);
+            if (cfg.hpp_feeGo !== undefined) state.settings.feeGo = Number(cfg.hpp_feeGo) || 40;
+            if (cfg.hpp_feeGrab !== undefined) state.settings.feeGrab = Number(cfg.hpp_feeGrab) || 43;
+            if (cfg.hpp_feeSp !== undefined) state.settings.feeSp = Number(cfg.hpp_feeSp) || 45;
             sheetReady = true;
             saveLocal();
             render();
