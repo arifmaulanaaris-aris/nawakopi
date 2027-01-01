@@ -635,6 +635,7 @@
           <div style="background: var(--surface-alt); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
             <div class="summary-line"><span>Harga Satuan</span><span id="sum-price">Rp10.000</span></div>
             <div class="summary-line"><span>Jumlah</span><span id="sum-qty">1 gelas</span></div>
+            <div class="summary-line" id="sum-tax-row" style="display:none;"><span id="sum-tax-lbl">PBJT (10%)</span><span id="sum-tax-val">Rp0</span></div>
             <div class="summary-line total"><span>Total Bayar</span><span id="sum-total">Rp10.000</span></div>
             <div class="summary-line" id="change-row" style="display:none;"><span>Kembalian</span><span id="sum-change" style="font-weight:700;">Rp0</span></div>
           </div>
@@ -724,6 +725,7 @@
         <div class="rc-row"><span id="rc-qty-price">1 x Rp10.000</span><span id="rc-subtotal">Rp10.000</span></div>
         <div class="rc-row" id="rc-note-row" style="display:none;"><span>Catatan</span><span id="rc-note"></span></div>
         <hr class="rc-dash">
+        <div class="rc-row" id="rc-tax-row" style="display:none;"><span id="rc-tax-lbl">PBJT 10%</span><span id="rc-tax-val">Rp0</span></div>
         <div class="rc-row bold"><span>TOTAL</span><span id="rc-total">Rp10.000</span></div>
         <div class="rc-row"><span>Metode</span><span id="rc-pay">Tunai</span></div>
         <div class="rc-row" id="rc-cash-row" style="display:none;"><span>Diterima</span><span id="rc-cash"></span></div>
@@ -761,6 +763,23 @@
     const submitBtn = document.getElementById('submit-sale');
     let payMethod = 'Tunai';
     let todayCashTotal = 0;
+
+    let taxCfg = { enabled: false, label: 'PBJT', rate: 10, mode: 0 };
+    function computeTax(subtotal) {
+      if (!taxCfg || !taxCfg.enabled || !(Number(taxCfg.rate) > 0)) {
+        return { enabled: false, label: 'PBJT', rate: 0, mode: 0, subtotal, taxAmount: 0, total: subtotal };
+      }
+      const rate = Number(taxCfg.rate) || 0;
+      const label = taxCfg.label || 'PBJT';
+      const mode = Number(taxCfg.mode) === 1 ? 1 : 0;
+      if (mode === 1) {
+        const taxAmount = Math.round(subtotal * (rate / (100 + rate)));
+        return { enabled: true, label, rate, mode, subtotal, taxAmount, total: subtotal };
+      }
+      const taxAmount = Math.round(subtotal * (rate / 100));
+      return { enabled: true, label, rate, mode, subtotal, taxAmount, total: subtotal + taxAmount };
+    }
+
     const sbTitle = successBanner.querySelector('.sb-title');
 
     let toastTimer = null;
@@ -794,7 +813,15 @@
       waLines.push(`Kasir: ${cashier}`);
       waLines.push('----------------');
       waLines.push(`${tx.menu || 'Es Kopi Susu Gula Aren'}`);
-      waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = *${fmtRp(total)}*`);
+      const subAmt = Number(tx.subtotal) || (qty * unitPrice);
+      const tAmt = Number(tx.taxAmount) || 0;
+      if (tx.taxEnabled && tAmt > 0) {
+        waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = ${fmtRp(subAmt)}`);
+        waLines.push(`${tx.taxMode === 1 ? 'Termasuk ' : ''}${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%: ${fmtRp(tAmt)}`);
+        waLines.push(`*Total: ${fmtRp(total)}*`);
+      } else {
+        waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = *${fmtRp(total)}*`);
+      }
       waLines.push(`Pembayaran: ${pay}`);
       if (tx.cashReceived && Number(tx.cashReceived) >= total && pay === 'Tunai') {
         waLines.push(`Tunai: ${fmtRp(tx.cashReceived)} | Kembali: ${fmtRp(Number(tx.cashReceived) - total)}`);
@@ -834,7 +861,17 @@
 
       document.getElementById('rc-menu').textContent = tx.menu || 'Es Kopi Susu Gula Aren';
       document.getElementById('rc-qty-price').textContent = `${fmtNum(qty)} x ${fmtRp(unitPrice)}`;
-      document.getElementById('rc-subtotal').textContent = fmtRp(total);
+      const rcSub = Number(tx.subtotal) || (qty * unitPrice);
+      const rcTaxAmt = Number(tx.taxAmount) || 0;
+      const rcTaxRow = document.getElementById('rc-tax-row');
+      document.getElementById('rc-subtotal').textContent = fmtRp(rcSub);
+      if (tx.taxEnabled && rcTaxAmt > 0) {
+        document.getElementById('rc-tax-lbl').textContent = tx.taxMode === 1 ? `Incl. ${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%` : `${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%`;
+        document.getElementById('rc-tax-val').textContent = fmtRp(rcTaxAmt);
+        rcTaxRow.style.display = 'flex';
+      } else {
+        rcTaxRow.style.display = 'none';
+      }
       document.getElementById('rc-total').textContent = fmtRp(total);
       document.getElementById('rc-pay').textContent = pay;
 
@@ -973,9 +1010,19 @@
     function updateSummary() {
       const qty = Math.max(1, parseInt(qtyEl.value || '1', 10));
       const price = currentPrice();
-      const total = qty * price;
+      const subtotal = qty * price;
+      const txTax = computeTax(subtotal);
+      const total = txTax.total;
       document.getElementById('sum-price').textContent = fmtRp(price);
       document.getElementById('sum-qty').textContent = qty + ' gelas';
+      const taxRow = document.getElementById('sum-tax-row');
+      if (txTax.enabled && txTax.taxAmount > 0) {
+        document.getElementById('sum-tax-lbl').textContent = txTax.mode === 1 ? `Termasuk ${txTax.label} (${txTax.rate}%)` : `${txTax.label} (${txTax.rate}%)`;
+        document.getElementById('sum-tax-val').textContent = fmtRp(txTax.taxAmount);
+        taxRow.style.display = 'flex';
+      } else {
+        taxRow.style.display = 'none';
+      }
       document.getElementById('sum-total').textContent = fmtRp(total);
 
       if (payMethod === 'Tunai' && cashEl.value !== '') {
@@ -1096,6 +1143,12 @@
           total: res.total,
           payment: payMethod,
           cashReceived: cashEl.value ? Number(cashEl.value) : 0,
+          subtotal: res.subtotal || (qty * currentPrice()),
+          taxEnabled: !!res.taxEnabled,
+          taxLabel: res.taxLabel || taxCfg.label || 'PBJT',
+          taxRate: res.taxRate !== undefined ? res.taxRate : taxCfg.rate,
+          taxMode: res.taxMode !== undefined ? res.taxMode : taxCfg.mode,
+          taxAmount: Number(res.taxAmount) || 0,
           note: rawNote
         };
         showSuccess(`${qty} gelas • ${fmtRp(res.total)} • ${payMethod}`, `ID: ${res.id}`, 'Transaksi tersimpan', txData);
