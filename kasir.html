@@ -813,11 +813,26 @@
       waLines.push(`Kasir: ${cashier}`);
       waLines.push('----------------');
       waLines.push(`${tx.menu || 'Es Kopi Susu Gula Aren'}`);
-      const subAmt = Number(tx.subtotal) || (qty * unitPrice);
-      const tAmt = Number(tx.taxAmount) || 0;
-      if (tx.taxEnabled && tAmt > 0) {
+      let subAmt = Number(tx.subtotal) || (qty * unitPrice);
+      let tAmt = Number(tx.taxAmount) || 0;
+      let tEn = !!tx.taxEnabled;
+      let tLbl = tx.taxLabel || taxCfg.label || 'PBJT';
+      let tRate = tx.taxRate !== undefined ? tx.taxRate : taxCfg.rate;
+      let tMode = tx.taxMode !== undefined ? tx.taxMode : taxCfg.mode;
+      if (!tEn && tx.note) {
+        const tm = String(tx.note).match(/\[(incl\.\s*)?([A-Za-z0-9\s/]+?)\s+(\d+(?:\.\d+)?)%:\s*Rp([0-9\.]+)\]/i);
+        if (tm) {
+          tEn = true;
+          tMode = tm[1] ? 1 : 0;
+          tLbl = tm[2].trim();
+          tRate = Number(tm[3]) || 0;
+          tAmt = Number(String(tm[4]).replace(/\./g, '')) || 0;
+          subAmt = tMode === 1 ? total : Math.max(0, total - tAmt);
+        }
+      }
+      if (tEn && tAmt > 0) {
         waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = ${fmtRp(subAmt)}`);
-        waLines.push(`${tx.taxMode === 1 ? 'Termasuk ' : ''}${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%: ${fmtRp(tAmt)}`);
+        waLines.push(`${tMode === 1 ? 'Termasuk ' : ''}${tLbl} ${tRate}%: ${fmtRp(tAmt)}`);
         waLines.push(`*Total: ${fmtRp(total)}*`);
       } else {
         waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = *${fmtRp(total)}*`);
@@ -861,12 +876,27 @@
 
       document.getElementById('rc-menu').textContent = tx.menu || 'Es Kopi Susu Gula Aren';
       document.getElementById('rc-qty-price').textContent = `${fmtNum(qty)} x ${fmtRp(unitPrice)}`;
-      const rcSub = Number(tx.subtotal) || (qty * unitPrice);
-      const rcTaxAmt = Number(tx.taxAmount) || 0;
+      let rcSub = Number(tx.subtotal) || (qty * unitPrice);
+      let rcTaxAmt = Number(tx.taxAmount) || 0;
+      let rcTaxEn = !!tx.taxEnabled;
+      let rcTaxLbl = tx.taxLabel || taxCfg.label || 'PBJT';
+      let rcTaxRate = tx.taxRate !== undefined ? tx.taxRate : taxCfg.rate;
+      let rcTaxMode = tx.taxMode !== undefined ? tx.taxMode : taxCfg.mode;
+      if (!rcTaxEn && tx.note) {
+        const tm = String(tx.note).match(/\[(incl\.\s*)?([A-Za-z0-9\s/]+?)\s+(\d+(?:\.\d+)?)%:\s*Rp([0-9\.]+)\]/i);
+        if (tm) {
+          rcTaxEn = true;
+          rcTaxMode = tm[1] ? 1 : 0;
+          rcTaxLbl = tm[2].trim();
+          rcTaxRate = Number(tm[3]) || 0;
+          rcTaxAmt = Number(String(tm[4]).replace(/\./g, '')) || 0;
+          rcSub = rcTaxMode === 1 ? total : Math.max(0, total - rcTaxAmt);
+        }
+      }
       const rcTaxRow = document.getElementById('rc-tax-row');
       document.getElementById('rc-subtotal').textContent = fmtRp(rcSub);
-      if (tx.taxEnabled && rcTaxAmt > 0) {
-        document.getElementById('rc-tax-lbl').textContent = tx.taxMode === 1 ? `Incl. ${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%` : `${tx.taxLabel || 'PBJT'} ${tx.taxRate || 0}%`;
+      if (rcTaxEn && rcTaxAmt > 0) {
+        document.getElementById('rc-tax-lbl').textContent = rcTaxMode === 1 ? `Incl. ${rcTaxLbl} ${rcTaxRate}%` : `${rcTaxLbl} ${rcTaxRate}%`;
         document.getElementById('rc-tax-val').textContent = fmtRp(rcTaxAmt);
         rcTaxRow.style.display = 'flex';
       } else {
@@ -1058,6 +1088,15 @@
     async function loadToday() {
       const res = await apiCall('get_today_sales');
       if (res.today) todayDateStr = res.today;
+      if (res.tax) {
+        taxCfg = {
+          enabled: !!res.tax.enabled,
+          label: res.tax.label || 'PBJT',
+          rate: Number(res.tax.rate) || 0,
+          mode: Number(res.tax.mode) === 1 ? 1 : 0
+        };
+        updateSummary();
+      }
       document.getElementById('today-cups').textContent = fmtNum(res.totalCups) + ' gls';
       document.getElementById('today-sales').textContent = fmtRp(res.totalSales);
       const bm = res.byMethod || { Tunai: 0, QRIS: 0, Transfer: 0 };
