@@ -151,23 +151,31 @@
       margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
-    .close-box {
+    .tutup-link-card {
       margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px dashed var(--border);
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: #FAF6F0;
+      border: 1px solid var(--border, #E8DFD4);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
-    .close-box h3 {
-      font-size: 15px;
-      margin: 0 0 6px;
-      color: var(--primary);
+    .btn-tutup-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 14px;
+      border-radius: 10px;
+      background: #2B1A12;
+      color: #FAF6F0;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
     }
-    .btn-close-cashier {
-      background: #15803d;
-      color: #fff;
-    }
-    .btn-close-cashier:hover {
-      background: #166534;
-    }
+    .btn-tutup-link:hover { opacity: 0.9; }
 
     @keyframes popIn {
       from { transform: scale(0.96); opacity: 0; }
@@ -685,22 +693,12 @@
           </table>
         </div>
 
-        <div class="close-box">
-          <h3>Tutup Kasir Hari Ini</h3>
-          <p class="subtitle" style="margin-bottom:10px;">Cocokkan uang tunai di laci lalu simpan laporan tutup shift.</p>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="close-cash">Uang Fisik Tunai di Laci (Rp)</label>
-            <input id="close-cash" type="number" min="0" step="1000" placeholder="Contoh: 250000">
+        <div class="tutup-link-card">
+          <div>
+            <strong>Tutup Kasir Harian</strong>
+            <div style="font-size:12px;color:#6B564A;margin-top:2px;">Cek uang laci, tunai, QRIS/TF &amp; pengeluaran harian.</div>
           </div>
-          <div class="summary-line" id="close-diff-row" style="display:none; margin-bottom:8px;">
-            <span>Selisih Kas Tunai</span>
-            <span id="close-diff-val" style="font-weight:700;">Rp0</span>
-          </div>
-          <div class="field" style="margin-bottom:12px;">
-            <label for="close-note">Catatan Tutup Kasir (opsional)</label>
-            <input id="close-note" type="text" placeholder="Contoh: Aman, uang sudah disetor">
-          </div>
-          <button id="close-cashier-btn" type="button" class="btn btn-close-cashier btn-full">Tutup Kasir Hari Ini</button>
+          <a href="tutup-kasir.html" class="btn-tutup-link">Buka Tutup Kasir →</a>
         </div>
       </section>
     </div>
@@ -762,10 +760,6 @@
     let payMethod = 'Tunai';
     let todayCashTotal = 0;
     const sbTitle = successBanner.querySelector('.sb-title');
-    const closeCashEl = document.getElementById('close-cash');
-    const closeDiffRow = document.getElementById('close-diff-row');
-    const closeDiffVal = document.getElementById('close-diff-val');
-    const closeBtn = document.getElementById('close-cashier-btn');
 
     let toastTimer = null;
     let lastReceiptTx = null;
@@ -921,19 +915,6 @@
       successBanner.classList.remove('show');
     });
 
-    function updateCloseDiff() {
-      if (closeCashEl.value === '') {
-        closeDiffRow.style.display = 'none';
-        return;
-      }
-      const fisik = Number(closeCashEl.value || 0);
-      const diff = fisik - todayCashTotal;
-      closeDiffRow.style.display = 'flex';
-      closeDiffVal.textContent = diff === 0 ? 'Pas (Rp0)' : (diff > 0 ? 'Lebih ' + fmtRp(diff) : 'Kurang ' + fmtRp(Math.abs(diff)));
-      closeDiffVal.style.color = diff === 0 ? '#15803d' : (diff > 0 ? '#1d4ed8' : '#b91c1c');
-    }
-    closeCashEl.addEventListener('input', updateCloseDiff);
-
     function hideSuccess() {
       successBanner.classList.remove('show');
     }
@@ -991,7 +972,6 @@
       document.getElementById('m-tunai').textContent = fmtRp(bm.Tunai || 0);
       document.getElementById('m-qris').textContent = fmtRp(bm.QRIS || 0);
       document.getElementById('m-transfer').textContent = fmtRp(bm.Transfer || 0);
-      updateCloseDiff();
 
       if (Array.isArray(res.menu) && res.menu.length) {
         const prev = menuSelect.value;
@@ -1083,34 +1063,6 @@
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Simpan Transaksi';
-      }
-    });
-
-    closeBtn.addEventListener('click', async () => {
-      if (!confirm('Tutup kasir hari ini dan simpan laporan shift?')) return;
-      hideAlert(posAlert);
-      hideSuccess();
-      closeBtn.disabled = true;
-      closeBtn.textContent = 'Menutup kasir...';
-      try {
-        const uangFisik = Number(closeCashEl.value || 0);
-        const note = document.getElementById('close-note').value.trim();
-        const res = await apiCall('close_cashier', { uangFisik, note });
-        const s = res.summary;
-        const diffTxt = s.selisih === 0 ? 'Pas (Rp0)' : (s.selisih > 0 ? 'Lebih ' + fmtRp(s.selisih) : 'Kurang ' + fmtRp(Math.abs(s.selisih)));
-        showSuccess(
-          `${fmtNum(s.totalCups)} gls • Total ${fmtRp(s.totalSales)} (Tunai ${fmtRp(s.tunai)} | QRIS ${fmtRp(s.qris)} | Transfer ${fmtRp(s.transfer)})`,
-          `Tanggal ${s.tanggal} • Selisih Tunai: ${diffTxt}`,
-          '&#10004; KASIR BERHASIL DITUTUP'
-        );
-        closeCashEl.value = '';
-        document.getElementById('close-note').value = '';
-        updateCloseDiff();
-      } catch (err) {
-        showAlert(posAlert, err.message, 'error');
-      } finally {
-        closeBtn.disabled = false;
-        closeBtn.textContent = 'Tutup Kasir Hari Ini';
       }
     });
 
