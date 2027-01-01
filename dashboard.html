@@ -416,12 +416,9 @@
     }
 
     async function loadSummary(isAdmin) {
-      // Daily local expense fallback preview (will move to Sheets when Code.gs v6.2 deployed)
       try {
-        const daily = JSON.parse(localStorage.getItem('nawa_pengeluaran_harian_v1') || '[]');
-        const t = todayISO();
-        const expSum = daily.filter(e => e.date === t).reduce((s, e) => s + (Number(e.total) || 0), 0);
-        document.getElementById('st-exp-today').textContent = rp(expSum);
+        const expRes = await apiCall('get_daily_expenses');
+        document.getElementById('st-exp-today').textContent = rp(Number(expRes.total) || 0);
       } catch (_) {}
 
       try {
