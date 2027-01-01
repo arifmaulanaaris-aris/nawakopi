@@ -658,8 +658,7 @@
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
-    const KEY_DAILY = 'nawa_pengeluaran_harian_v1';
-    const KEY_MODAL = 'nawa_modal_laci_v1';
+        const KEY_MODAL = 'nawa_modal_laci_v1';
     const KEY_WA = 'nawa_wa_rekap_v1';
 
     let todayStr = '';
@@ -718,33 +717,42 @@
       } catch (_) {}
     }
 
-    function loadDailyExpenses(dateKey) {
+    async function loadDailyExpenses(dateKey) {
       let list = [];
+      let totalAll = 0;
+      let totalCash = 0;
+      let loadedFromServer = false;
       try {
-        const all = JSON.parse(localStorage.getItem(KEY_DAILY) || '[]');
-        list = all.filter(e => e.date === dateKey).sort((a, b) => (b.id || 0) - (a.id || 0));
-      } catch (_) { list = []; }
+        const res = await apiCall('get_daily_expenses');
+        list = Array.isArray(res.items) ? res.items : [];
+        totalAll = Number(res.total) || list.reduce((s, e) => s + (Number(e.total) || 0), 0);
+        totalCash = Number(res.totalCash) || list.filter(e => e.pay === 'Kas Tunai' || e.pay === 'Tunai').reduce((s, e) => s + (Number(e.total) || 0), 0);
+        loadedFromServer = true;
+      } catch (_) {
+        list = [];
+      }
 
-      dailyExpAllTotal = list.reduce((s, e) => s + (Number(e.total) || 0), 0);
-      dailyExpCashAuto = list.filter(e => e.pay === 'Kas Tunai').reduce((s, e) => s + (Number(e.total) || 0), 0);
-      const nonCashExp = dailyExpAllTotal - dailyExpCashAuto;
+      dailyExpAllTotal = totalAll;
+      dailyExpCashAuto = totalCash;
+      const nonCashExp = Math.max(0, dailyExpAllTotal - dailyExpCashAuto);
 
       if (!expManualOverride) {
         $('inp-exp-cash').value = dailyExpCashAuto;
       }
 
-      $('exp-summary-desc').innerHTML =
-        `Total pengeluaran hari ini <strong>${rp(dailyExpAllTotal)}</strong> ` +
-        `(Kas Tunai: <strong>${rp(dailyExpCashAuto)}</strong>` +
-        (nonCashExp > 0 ? `, Non-Tunai: ${rp(nonCashExp)}` : '') +
-        `). Hanya Kas Tunai yang mengurangi laci.`;
+      $('exp-summary-desc').innerHTML = loadedFromServer
+        ? `Total pengeluaran hari ini <strong>${rp(dailyExpAllTotal)}</strong> ` +
+          `(Kas Tunai: <strong>${rp(dailyExpCashAuto)}</strong>` +
+          (nonCashExp > 0 ? `, Non-Tunai: ${rp(nonCashExp)}` : '') +
+          `). Hanya Kas Tunai yang mengurangi laci.`
+        : `Catatan pengeluaran harian belum terbaca. Pastikan pembaruan sistem sudah terpasang.`;
 
       const tbody = $('exp-tbody');
       if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="3" class="empty-msg">Belum ada catatan pengeluaran hari ini.</td></tr>';
       } else {
         tbody.innerHTML = list.map(e => {
-          const isCash = e.pay === 'Kas Tunai';
+          const isCash = e.pay === 'Kas Tunai' || e.pay === 'Tunai';
           return `<tr>
             <td><strong>${esc(e.item)}</strong><div style="font-size:11px;color:#6B564A;">${esc(e.cat)}${e.note ? ' · ' + esc(e.note) : ''}</div></td>
             <td><span class="badge ${isCash ? 'badge-cash' : 'badge-other'}">${esc(e.pay || 'Kas Tunai')}</span></td>
@@ -752,6 +760,7 @@
           </tr>`;
         }).join('');
       }
+      recalc();
     }
 
     function getCalc() {
@@ -887,8 +896,7 @@
         if ($('inp-modal').value === '' && savedModal !== '') {
           $('inp-modal').value = savedModal;
         }
-        loadDailyExpenses(todayStr);
-        recalc();
+        await loadDailyExpenses(todayStr);
       } catch (err) {
         showErr(err.message || 'Gagal memuat data penjualan hari ini.');
       }
