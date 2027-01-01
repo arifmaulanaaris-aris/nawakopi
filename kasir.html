@@ -617,11 +617,13 @@
           <div class="cust-row">
             <div class="field">
               <label for="cust-name">Nama Pelanggan (opsional)</label>
-              <input id="cust-name" type="text" autocomplete="name" placeholder="Contoh: Budi">
+              <input id="cust-name" type="text" list="cust-name-list" autocomplete="off" placeholder="Contoh: Arif">
+              <datalist id="cust-name-list"></datalist>
             </div>
             <div class="field">
               <label for="cust-wa">No. WhatsApp (opsional)</label>
-              <input id="cust-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890">
+              <input id="cust-wa" type="tel" list="cust-wa-list" inputmode="tel" autocomplete="off" placeholder="Contoh: 081234567890">
+              <datalist id="cust-wa-list"></datalist>
             </div>
           </div>
 
@@ -785,7 +787,8 @@
       const waLines = [
         '*nawa — Struk Pembelian*'
       ];
-      if (tx.custName) waLines.push(`Halo Kak ${tx.custName}, terima kasih sudah mampir ke *nawa*!`);
+      if (tx.custName) waLines.push(`Terima kasih kak ${tx.custName}`);
+      else waLines.push('Terima kasih');
       waLines.push(`ID: ${idStr}`);
       waLines.push(`Tanggal: ${dStr} ${tStr}`);
       waLines.push(`Kasir: ${cashier}`);
@@ -798,7 +801,7 @@
       }
       if (tx.note) waLines.push(`Catatan: ${tx.note}`);
       waLines.push('----------------');
-      waLines.push('_hati yang tenang, dimulai dari sini._');
+      waLines.push('hati yang tenang, dimulai dari sini.');
       const phone = normalizeWa(rawPhone !== undefined ? rawPhone : tx.custWa);
       return `https://wa.me/${phone}?text=${encodeURIComponent(waLines.join('\n'))}`;
     }
@@ -823,7 +826,7 @@
 
       const custRow = document.getElementById('rc-cust-row');
       if (tx.custName) {
-        document.getElementById('rc-cust').textContent = tx.custName;
+        document.getElementById('rc-cust').textContent = 'Kak ' + tx.custName;
         custRow.style.display = 'flex';
       } else {
         custRow.style.display = 'none';
@@ -861,6 +864,49 @@
       document.getElementById('rc-wa-btn').href = buildWaUrl(tx, waInput.value);
 
       document.getElementById('receipt-modal').classList.add('show');
+    }
+
+    
+    // Database Pelanggan (otomatis dari sistem)
+    let customerDb = [];
+    async function loadCustomers() {
+      try {
+        const res = await apiCall('get_customers');
+        customerDb = Array.isArray(res.customers) ? res.customers : [];
+        const nameList = document.getElementById('cust-name-list');
+        const waList = document.getElementById('cust-wa-list');
+        if (nameList) {
+          nameList.innerHTML = customerDb.map(c =>
+            `<option value="${String(c.name || '').replace(/"/g, '&quot;')}">${String(c.waLocal || c.wa || '')}</option>`
+          ).join('');
+        }
+        if (waList) {
+          waList.innerHTML = customerDb.map(c =>
+            `<option value="${String(c.waLocal || c.wa || '')}">${String(c.name || '')}</option>`
+          ).join('');
+        }
+      } catch (_) {}
+    }
+
+    const custNameInput = document.getElementById('cust-name');
+    const custWaInput = document.getElementById('cust-wa');
+    if (custNameInput && custWaInput) {
+      custNameInput.addEventListener('change', () => {
+        const val = custNameInput.value.trim().toLowerCase();
+        if (!val) return;
+        const found = customerDb.find(c => String(c.name || '').trim().toLowerCase() === val);
+        if (found && !custWaInput.value.trim()) {
+          custWaInput.value = found.waLocal || found.wa || '';
+        }
+      });
+      custWaInput.addEventListener('change', () => {
+        const norm = normalizeWa(custWaInput.value);
+        if (!norm) return;
+        const found = customerDb.find(c => normalizeWa(c.wa) === norm);
+        if (found && !custNameInput.value.trim()) {
+          custNameInput.value = found.name || '';
+        }
+      });
     }
 
     document.getElementById('rc-wa-input').addEventListener('input', (e) => {
@@ -1033,6 +1079,8 @@
           qty,
           unitPrice: currentPrice(),
           payment: payMethod,
+          custName,
+          custWa,
           note: noteParts.join(' | ')
         });
         const txData = {
@@ -1058,6 +1106,7 @@
         document.getElementById('note').value = '';
         updateSummary();
         await loadToday();
+        if (custWa) loadCustomers();
       } catch (err) {
         showAlert(posAlert, err.message, 'error');
       } finally {
