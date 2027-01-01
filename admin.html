@@ -280,6 +280,52 @@
           <tbody id="rekon-tbody"></tbody>
         </table>
       </div>
+
+      <!-- PENGATURAN PAJAK (PBJT / PPN) -->
+      <div style="margin-top:18px;padding:16px;border-radius:14px;background:#FAF6F0;border:1px solid #E8DFD4;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:15px;font-weight:800;color:#2B1A12;">Pengaturan Pajak Invoice (PBJT / PPN)</h3>
+            <p style="margin:3px 0 0;font-size:12px;color:#6B564A;">Sesuai UU HKPD, kopi/makanan kedai objek <strong>PBJT maks. 10%</strong> (pajak daerah), bukan PPN. Pengaturan ini otomatis berlaku di semua kasir.</p>
+          </div>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;background:#fff;padding:7px 12px;border-radius:10px;border:1px solid #E8DFD4;">
+            <input id="tax-enabled" type="checkbox" style="width:16px;height:16px;accent-color:#2B1A12;">
+            <span id="tax-enabled-lbl">Nonaktif (Tanpa Pajak)</span>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="btn btn-outline btn-sm" data-tax-preset="off">Tanpa Pajak</button>
+          <button type="button" class="btn btn-outline btn-sm" data-tax-preset="pbjt10">PBJT 10% (Makanan &amp; Minuman)</button>
+          <button type="button" class="btn btn-outline btn-sm" data-tax-preset="ppn11">PPN 11% (Efektif PMK 131/2024)</button>
+          <button type="button" class="btn btn-outline btn-sm" data-tax-preset="ppn12">PPN 12%</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px;">
+          <div>
+            <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#2B1A12;">Label Pajak di Struk</label>
+            <input id="tax-label" type="text" value="PBJT" placeholder="PBJT / PB1 / PPN" style="width:100%;padding:8px 10px;border:1px solid #E8DFD4;border-radius:8px;font-size:13px;background:#fff;">
+          </div>
+          <div>
+            <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#2B1A12;">Tarif Pajak (%)</label>
+            <input id="tax-rate" type="number" min="0" max="100" step="0.5" value="10" style="width:100%;padding:8px 10px;border:1px solid #E8DFD4;border-radius:8px;font-size:13px;background:#fff;">
+          </div>
+          <div>
+            <label style="display:block;font-size:11.5px;font-weight:700;margin-bottom:4px;color:#2B1A12;">Cara Hitung</label>
+            <select id="tax-mode" style="width:100%;padding:8px 10px;border:1px solid #E8DFD4;border-radius:8px;font-size:13px;background:#fff;">
+              <option value="0">Belum termasuk pajak (Exclusive)</option>
+              <option value="1">Sudah termasuk pajak (Inclusive)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div id="tax-preview" style="font-size:12.5px;color:#2B1A12;background:#fff;padding:8px 12px;border-radius:8px;border:1px dashed #D8CBBF;">
+            Contoh Rp10.000 → <strong>Tanpa Pajak (Rp10.000)</strong>
+          </div>
+          <button id="save-tax-btn" type="button" class="btn btn-success btn-sm">Simpan Pengaturan Pajak</button>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 2: PEMAKAIAN HARIAN (DINAMIS 28 / 29 / 30 / 31 HARI + ARSIP OTOMATIS) -->
@@ -1099,7 +1145,16 @@
       try {
         document.getElementById('refresh-btn').disabled = true;
         const data = await apiCall('get_admin_state');
-        if (data.config) state.config = Object.assign(state.config, data.config);
+        if (data.config) {
+          state.config = Object.assign(state.config, data.config);
+          if (document.getElementById('tax-enabled')) {
+            document.getElementById('tax-enabled').checked = Number(state.config.taxEnabled) === 1;
+            document.getElementById('tax-label').value = state.config.taxLabel || 'PBJT';
+            document.getElementById('tax-rate').value = state.config.taxRate !== undefined ? state.config.taxRate : 10;
+            document.getElementById('tax-mode').value = String(Number(state.config.taxMode) === 1 ? 1 : 0);
+            syncTaxUI();
+          }
+        }
         if (Array.isArray(data.items)) state.items = data.items;
         if (data.pnl && data.pnl.emp && data.pnl.solo) state.pnl = data.pnl;
         if (Array.isArray(data.daily) && data.daily.length > 0) state.daily = data.daily;
@@ -1323,6 +1378,80 @@
     window.addEventListener('hashchange', openTabFromHash);
     openTabFromHash();
 
-</script>
+
+    // --- PENGATURAN PAJAK (PBJT / PPN) ---
+    function syncTaxUI() {
+      const en = document.getElementById('tax-enabled').checked;
+      const lbl = document.getElementById('tax-label').value.trim() || 'PBJT';
+      const rate = Math.max(0, Number(document.getElementById('tax-rate').value) || 0);
+      const mode = Number(document.getElementById('tax-mode').value) === 1 ? 1 : 0;
+      document.getElementById('tax-enabled-lbl').textContent = en ? `Aktif (${lbl} ${rate}%)` : 'Nonaktif (Tanpa Pajak)';
+      const prev = document.getElementById('tax-preview');
+      if (!en || rate <= 0) {
+        prev.innerHTML = 'Contoh 1 gls Rp10.000 → <strong>Total Rp10.000 (Tanpa Pajak)</strong>';
+      } else if (mode === 1) {
+        const tAmt = Math.round(10000 * (rate / (100 + rate)));
+        prev.innerHTML = `Contoh 1 gls Rp10.000 → termasuk ${lbl} ${rate}% (${fmtRp(tAmt)}) · <strong>Total Rp10.000</strong>`;
+      } else {
+        const tAmt = Math.round(10000 * (rate / 100));
+        prev.innerHTML = `Contoh 1 gls Rp10.000 + ${lbl} ${rate}% (${fmtRp(tAmt)}) → <strong>Total ${fmtRp(10000 + tAmt)}</strong>`;
+      }
+    }
+
+    ['tax-enabled', 'tax-label', 'tax-rate', 'tax-mode'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', syncTaxUI);
+      if (el) el.addEventListener('change', syncTaxUI);
+    });
+
+    document.querySelectorAll('[data-tax-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.taxPreset;
+        if (p === 'off') {
+          document.getElementById('tax-enabled').checked = false;
+        } else if (p === 'pbjt10') {
+          document.getElementById('tax-enabled').checked = true;
+          document.getElementById('tax-label').value = 'PBJT';
+          document.getElementById('tax-rate').value = '10';
+        } else if (p === 'ppn11') {
+          document.getElementById('tax-enabled').checked = true;
+          document.getElementById('tax-label').value = 'PPN';
+          document.getElementById('tax-rate').value = '11';
+        } else if (p === 'ppn12') {
+          document.getElementById('tax-enabled').checked = true;
+          document.getElementById('tax-label').value = 'PPN';
+          document.getElementById('tax-rate').value = '12';
+        }
+        syncTaxUI();
+      });
+    });
+
+    const saveTaxBtn = document.getElementById('save-tax-btn');
+    if (saveTaxBtn) {
+      saveTaxBtn.addEventListener('click', async () => {
+        saveTaxBtn.disabled = true;
+        saveTaxBtn.textContent = 'Menyimpan...';
+        try {
+          const payload = {
+            taxEnabled: document.getElementById('tax-enabled').checked ? 1 : 0,
+            taxLabel: document.getElementById('tax-label').value.trim() || 'PBJT',
+            taxRate: Math.max(0, Number(document.getElementById('tax-rate').value) || 0),
+            taxMode: Number(document.getElementById('tax-mode').value) === 1 ? 1 : 0
+          };
+          const res = await apiCall('save_tax_config', payload);
+          state.config = Object.assign(state.config, payload);
+          showSuccess(payload.taxEnabled
+            ? `PAJAK DISIMPAN: ${payload.taxLabel} ${payload.taxRate}% (${payload.taxMode ? 'Inclusive' : 'Exclusive'})`
+            : 'PAJAK DINONAKTIFKAN (TANPA PAJAK)');
+        } catch (err) {
+          showError(err.message || 'Gagal menyimpan pengaturan pajak.');
+        } finally {
+          saveTaxBtn.disabled = false;
+          saveTaxBtn.textContent = 'Simpan Pengaturan Pajak';
+        }
+      });
+    }
+
+  </script>
 </body>
 </html>
