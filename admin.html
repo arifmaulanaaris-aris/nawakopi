@@ -4,8 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin — nawa</title>
-  <link rel="icon" type="image/png" href="data:image/png;base64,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" />
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="theme-color" content="#2B1A12">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="shortcut icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css" />
   <style>
     .topbar {
       position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
@@ -282,11 +287,11 @@
       <div class="panel-head">
         <div>
           <h2 id="harian-title">Pencatatan Pemakaian Harian & Omzet</h2>
-          <p class="subtitle" style="margin:0;" id="harian-subtitle">Setiap bulan otomatis tersimpan ke <strong>Arsip Harian</strong> & <strong>Rekap Tahunan</strong> saat kamu klik Simpan.</p>
+          <p class="subtitle" style="margin:0;" id="harian-subtitle">Penjualan dari kasir otomatis masuk ke tanggal hari itu. Klik <strong>Simpan ke Spreadsheet</strong> bila kamu mengubah Target atau koreksi manual.</p>
         </div>
         <div class="panel-actions">
           <button id="fill-target-btn" class="btn btn-secondary btn-sm" type="button">Samakan Terjual = Target</button>
-          <button id="pull-tx-btn" class="btn btn-outline btn-sm" type="button">Tarik dari Transaksi Kasir</button>
+          <span style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:8px;background:#dcfce7;color:#15803d;font-size:12px;font-weight:700;border:1px solid #86efac;">&#10003; Otomatis dari Kasir</span>
           <button class="btn btn-success btn-sm save-trigger" type="button">Simpan ke Spreadsheet</button>
         </div>
       </div>
@@ -1102,6 +1107,7 @@
         if (Array.isArray(data.monthlySummary)) state.monthlySummary = data.monthlySummary;
         if (Array.isArray(data.investors) && data.investors.length > 0) state.investors = data.investors;
         if (Array.isArray(data.transactions)) state.transactions = data.transactions;
+        applyLiveTxToDaily();
         document.getElementById('rekap-year').value = state.config.activeYear;
         if (data.row34IsTotal && state.config.daysMonth === 31) {
           showWarning('Baris "Total" di tab Pemakaian Harian masih di baris 34. Geser ke baris 35 agar tanggal 31 tampil di spreadsheet (data tetap aman di Arsip Harian & Rekap Tahunan).');
@@ -1151,6 +1157,7 @@
       try {
         const res = await apiCall('get_month_daily', { year: y, month: m });
         rebuildDailyForPeriod(y, m, res.daily || null);
+        applyLiveTxToDaily();
         document.getElementById('rekap-year').value = y;
         setDirty(false);
         renderAll();
@@ -1211,25 +1218,24 @@
       renderAll();
       showSuccess('GELAS TERJUAL DISAMAKAN DENGAN TARGET (KLIK SIMPAN UNTUK SINKRON)');
     });
-    document.getElementById('pull-tx-btn').addEventListener('click', () => {
+    function applyLiveTxToDaily() {
       const monthTx = getMonthTransactions();
-      if (!monthTx.length) {
-        showError(`Belum ada transaksi kasir pada ${MONTH_FULL_ID[state.config.activeMonth - 1]} ${state.config.activeYear}.`);
-        return;
-      }
+      if (!monthTx.length) return 0;
       const byDay = {};
       monthTx.forEach(tx => {
         const dayNum = Number(String(tx.tanggal || '').split('-')[2]);
         if (!dayNum) return;
         byDay[dayNum] = (byDay[dayNum] || 0) + (Number(tx.qty) || 0);
       });
+      let updated = 0;
       state.daily.forEach(d => {
-        if (byDay[d.day] !== undefined) d.sold = byDay[d.day];
+        if (byDay[d.day] !== undefined && byDay[d.day] > 0) {
+          d.sold = byDay[d.day];
+          updated++;
+        }
       });
-      setDirty(true);
-      renderAll();
-      showSuccess(`${Object.keys(byDay).length} TANGGAL TRANSAKSI TERSALIN`);
-    });
+      return updated;
+    }
     const exportHppBtn = document.getElementById('export-hpp-csv-btn');
     if (exportHppBtn) {
       exportHppBtn.addEventListener('click', () => {
