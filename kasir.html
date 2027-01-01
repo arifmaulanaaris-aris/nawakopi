@@ -497,6 +497,39 @@
       }
     }
 
+  
+    /* === INPUT DATA PELANGGAN & WA === */
+    .cust-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .cust-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    }
+    .rc-wa-box {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #EFE7DC;
+    }
+    .rc-wa-box label {
+      display: block; font-size: 11px; font-weight: 700; color: #6B564A;
+      margin-bottom: 5px;
+    }
+    .rc-wa-box input {
+      width: 100%; padding: 8px 10px; border: 1px solid #DFD3C3;
+      border-radius: 9px; font: inherit; font-size: 13px; color: #2B1A12;
+      background: #FFFDF9;
+    }
+    .sb-actions-row {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;
+    }
+    .sb-actions-row .sb-action { margin-top: 0; }
+    .sb-action.wa {
+      background: rgba(74,222,128,0.18); border-color: rgba(74,222,128,0.45); color: #dcfce7;
+    }
+    .sb-action.wa:hover { background: rgba(74,222,128,0.3); }
+
   </style>
 </head>
 <body>
@@ -528,7 +561,10 @@
         <div class="sb-title" id="sb-title">Transaksi tersimpan</div>
         <div class="sb-detail" id="sb-detail"></div>
         <div class="sb-id" id="sb-id"></div>
-        <button type="button" id="sb-print-btn" class="sb-action" style="display:none;">Cetak Struk</button>
+        <div class="sb-actions-row">
+          <button type="button" id="sb-print-btn" class="sb-action" style="display:none;">Cetak Struk</button>
+          <a id="sb-wa-btn" href="#" target="_blank" rel="noopener" class="sb-action wa" style="display:none; text-decoration:none;">Kirim WA</a>
+        </div>
       </div>
       <button type="button" class="sb-close" aria-label="Tutup">&times;</button>
     </div>
@@ -568,6 +604,17 @@
           <div class="field" id="cash-field">
             <label for="cash-in">Uang Diterima (opsional, untuk hitung kembalian)</label>
             <input id="cash-in" type="number" min="0" step="1000" placeholder="Contoh: 20000">
+          </div>
+
+          <div class="cust-row">
+            <div class="field">
+              <label for="cust-name">Nama Pelanggan (opsional)</label>
+              <input id="cust-name" type="text" autocomplete="name" placeholder="Contoh: Budi">
+            </div>
+            <div class="field">
+              <label for="cust-wa">No. WhatsApp (opsional)</label>
+              <input id="cust-wa" type="tel" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890">
+            </div>
           </div>
 
           <div class="field">
@@ -671,6 +718,7 @@
         <div class="rc-row"><span>Tanggal</span><span id="rc-date">-</span></div>
         <div class="rc-row"><span>Waktu</span><span id="rc-time">-</span></div>
         <div class="rc-row"><span>Kasir</span><span id="rc-cashier">-</span></div>
+        <div class="rc-row" id="rc-cust-row" style="display:none;"><span>Pelanggan</span><span id="rc-cust"></span></div>
         <hr class="rc-dash">
         <div class="rc-row"><strong id="rc-menu">-</strong></div>
         <div class="rc-row"><span id="rc-qty-price">1 x Rp10.000</span><span id="rc-subtotal">Rp10.000</span></div>
@@ -685,6 +733,10 @@
           <div>Terima kasih atas kunjungannya</div>
           <div style="margin-top:2px;">hati yang tenang, dimulai dari sini.</div>
         </div>
+      </div>
+      <div class="rc-wa-box">
+        <label for="rc-wa-input">No. WhatsApp Tujuan (otomatis format 62)</label>
+        <input id="rc-wa-input" type="tel" inputmode="tel" placeholder="Contoh: 081234567890">
       </div>
       <div class="rc-actions">
         <button type="button" id="rc-print-btn" class="rc-btn primary">Cetak / PDF</button>
@@ -719,8 +771,48 @@
     let lastReceiptTx = null;
     let todayDateStr = '';
 
+    function normalizeWa(raw) {
+      let d = String(raw || '').replace(/[^0-9]/g, '');
+      if (!d) return '';
+      if (d.startsWith('0')) d = '62' + d.slice(1);
+      else if (!d.startsWith('62') && d.startsWith('8')) d = '62' + d;
+      return d;
+    }
+
+    function buildWaUrl(tx, rawPhone) {
+      const qty = Math.max(1, Number(tx.qty) || 1);
+      const total = Number(tx.total) || 0;
+      const unitPrice = Number(tx.unitPrice) || Math.round(total / qty);
+      const dStr = tx.date || todayDateStr || new Date().toISOString().slice(0, 10);
+      const tStr = tx.time || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      const cashier = tx.cashier || document.getElementById('user-name').textContent || '-';
+      const pay = tx.payment || 'Tunai';
+      const idStr = tx.id || '-';
+      const waLines = [
+        '*nawa — Struk Pembelian*'
+      ];
+      if (tx.custName) waLines.push(`Halo Kak ${tx.custName}, terima kasih sudah mampir ke *nawa*!`);
+      waLines.push(`ID: ${idStr}`);
+      waLines.push(`Tanggal: ${dStr} ${tStr}`);
+      waLines.push(`Kasir: ${cashier}`);
+      waLines.push('----------------');
+      waLines.push(`${tx.menu || 'Es Kopi Susu Gula Aren'}`);
+      waLines.push(`${fmtNum(qty)} x ${fmtRp(unitPrice)} = *${fmtRp(total)}*`);
+      waLines.push(`Pembayaran: ${pay}`);
+      if (tx.cashReceived && Number(tx.cashReceived) >= total && pay === 'Tunai') {
+        waLines.push(`Tunai: ${fmtRp(tx.cashReceived)} | Kembali: ${fmtRp(Number(tx.cashReceived) - total)}`);
+      }
+      if (tx.note) waLines.push(`Catatan: ${tx.note}`);
+      waLines.push('----------------');
+      waLines.push('_hati yang tenang, dimulai dari sini._');
+      const phone = normalizeWa(rawPhone !== undefined ? rawPhone : tx.custWa);
+      return `https://wa.me/${phone}?text=${encodeURIComponent(waLines.join('\n'))}`;
+    }
+
+    let currentModalTx = null;
     function openReceipt(tx) {
       if (!tx) return;
+      currentModalTx = tx;
       const qty = Math.max(1, Number(tx.qty) || 1);
       const total = Number(tx.total) || 0;
       const unitPrice = Number(tx.unitPrice) || Math.round(total / qty);
@@ -734,6 +826,15 @@
       document.getElementById('rc-date').textContent = dStr;
       document.getElementById('rc-time').textContent = tStr;
       document.getElementById('rc-cashier').textContent = cashier;
+
+      const custRow = document.getElementById('rc-cust-row');
+      if (tx.custName) {
+        document.getElementById('rc-cust').textContent = tx.custName;
+        custRow.style.display = 'flex';
+      } else {
+        custRow.style.display = 'none';
+      }
+
       document.getElementById('rc-menu').textContent = tx.menu || 'Es Kopi Susu Gula Aren';
       document.getElementById('rc-qty-price').textContent = `${fmtNum(qty)} x ${fmtRp(unitPrice)}`;
       document.getElementById('rc-subtotal').textContent = fmtRp(total);
@@ -761,23 +862,17 @@
         chgRow.style.display = 'none';
       }
 
-      const waLines = [
-        '*nawa — Struk Pembelian*',
-        `ID: ${idStr}`,
-        `Tanggal: ${dStr} ${tStr}`,
-        `Kasir: ${cashier}`,
-        '----------------',
-        `${tx.menu || 'Es Kopi Susu Gula Aren'}`,
-        `${fmtNum(qty)} x ${fmtRp(unitPrice)} = *${fmtRp(total)}*`,
-        `Pembayaran: ${pay}`
-      ];
-      if (tx.note) waLines.push(`Catatan: ${tx.note}`);
-      waLines.push('----------------');
-      waLines.push('_hati yang tenang, dimulai dari sini._');
-      document.getElementById('rc-wa-btn').href = 'https://wa.me/?text=' + encodeURIComponent(waLines.join('\n'));
+      const waInput = document.getElementById('rc-wa-input');
+      waInput.value = tx.custWa || '';
+      document.getElementById('rc-wa-btn').href = buildWaUrl(tx, waInput.value);
 
       document.getElementById('receipt-modal').classList.add('show');
     }
+
+    document.getElementById('rc-wa-input').addEventListener('input', (e) => {
+      if (!currentModalTx) return;
+      document.getElementById('rc-wa-btn').href = buildWaUrl(currentModalTx, e.target.value);
+    });
 
     document.getElementById('rc-print-btn').addEventListener('click', () => {
       window.print();
@@ -788,6 +883,7 @@
     document.getElementById('receipt-modal').addEventListener('click', (e) => {
       if (e.target.id === 'receipt-modal') e.target.classList.remove('show');
     });
+    document.getElementById('sb-wa-btn').addEventListener('click', (e) => { e.stopPropagation(); });
     document.getElementById('sb-print-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       if (lastReceiptTx) openReceipt(lastReceiptTx);
@@ -800,11 +896,19 @@
       sbId.textContent = idText || '';
       sbId.style.display = idText ? 'block' : 'none';
       const sbPrint = document.getElementById('sb-print-btn');
+      const sbWa = document.getElementById('sb-wa-btn');
       if (receiptTx) {
         lastReceiptTx = receiptTx;
         sbPrint.style.display = 'inline-flex';
+        if (receiptTx.custWa && normalizeWa(receiptTx.custWa)) {
+          sbWa.href = buildWaUrl(receiptTx, receiptTx.custWa);
+          sbWa.style.display = 'inline-flex';
+        } else {
+          sbWa.style.display = 'none';
+        }
       } else {
         sbPrint.style.display = 'none';
+        sbWa.style.display = 'none';
       }
       successBanner.classList.remove('show');
       void successBanner.offsetWidth;
@@ -936,29 +1040,41 @@
       submitBtn.textContent = 'Menyimpan...';
       try {
         const qty = Math.max(1, parseInt(qtyEl.value || '1', 10));
+        const custName = document.getElementById('cust-name').value.trim();
+        const custWa = document.getElementById('cust-wa').value.trim();
+        const rawNote = document.getElementById('note').value.trim();
+        const noteParts = [];
+        if (custName) noteParts.push(`Plg: ${custName}`);
+        if (custWa) noteParts.push(`WA: ${custWa}`);
+        if (rawNote) noteParts.push(rawNote);
+
         const res = await apiCall('record_sale', {
           menu: menuSelect.value,
           qty,
           unitPrice: currentPrice(),
           payment: payMethod,
-          note: document.getElementById('note').value.trim()
+          note: noteParts.join(' | ')
         });
         const txData = {
           id: res.id,
           date: todayDateStr,
           time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
           cashier: document.getElementById('user-name').textContent,
+          custName,
+          custWa,
           menu: menuSelect.value,
           qty,
           unitPrice: currentPrice(),
           total: res.total,
           payment: payMethod,
           cashReceived: cashEl.value ? Number(cashEl.value) : 0,
-          note: document.getElementById('note').value.trim()
+          note: rawNote
         };
         showSuccess(`${qty} gelas • ${fmtRp(res.total)} • ${payMethod}`, `ID: ${res.id}`, 'Transaksi tersimpan', txData);
         qtyEl.value = '1';
         cashEl.value = '';
+        document.getElementById('cust-name').value = '';
+        document.getElementById('cust-wa').value = '';
         document.getElementById('note').value = '';
         updateSummary();
         await loadToday();
